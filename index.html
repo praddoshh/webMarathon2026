@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexTrade Pro — Virtual Stock Market & Paper-Trading Terminal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" id="brandHome" title="ApexTrade Pro">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">ApexTrade</span>
+          <span class="brand-badge">PRO</span>
+        </div>
+      </div>
+
+      <button class="sim-status" id="toggleFeedBtn" title="Click to Pause/Resume live simulated ticks">
+        <span class="pulse-dot" id="feedDot"></span>
+        <span id="feedLabel">LIVE MARKET</span>
+        <span class="sim-clock mono" id="serverClock">--:--:--</span>
+      </button>
+
+      <nav class="main-nav" aria-label="Primary">
+        <button class="nav-tab active" data-view="terminal">Trade Terminal</button>
+        <button class="nav-tab" data-view="portfolio">Portfolio &amp; P&amp;L</button>
+        <button class="nav-tab" data-view="transactions">Transactions</button>
+        <button class="nav-tab" data-view="leaderboard">
+          Leaderboard
+          <span class="rank-pill mono" id="navRankPill">#--</span>
+        </button>
+        <a class="nav-tab admin-link" href="admin.html" title="Open Admin & DB Operations Panel">Admin DB</a>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <div class="account-metrics">
+        <div class="metric-chip">
+          <span class="metric-label">Net Worth</span>
+          <span class="metric-val mono" id="topNetWorth">$100,000.00</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Buying Power</span>
+          <span class="metric-val mono" id="topCash">$100,000.00</span>
+        </div>
+        <button class="btn-wallet" id="openWalletBtn" title="Deposit or Withdraw Funds">+ Funds</button>
+      </div>
+
+      <button class="icon-btn" id="themeToggleBtn" title="Toggle Dark/Light Theme" aria-label="Toggle Theme">
+        <svg id="themeIconSun" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+        <svg id="themeIconMoon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+
+      <div class="user-menu-wrap">
+        <button class="user-pill" id="userBtn">
+          <span class="avatar-dot" id="userAvatar">A</span>
+          <span class="user-name" id="userDisplayName">Trader</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="user-dropdown hidden" id="userDropdown">
+          <div class="dropdown-header">
+            <div class="dropdown-title" id="ddFullName">Guest Trader</div>
+            <div class="dropdown-sub" id="ddEmail">Not signed in</div>
+          </div>
+          <button class="dropdown-item" id="ddAuthAction">Sign In / Create Account</button>
+          <button class="dropdown-item" id="ddDemoAction">Switch to Demo Trader</button>
+          <button class="dropdown-item danger" id="ddResetAction">Reset Paper Account ($100K)</button>
+          <button class="dropdown-item hidden" id="ddLogoutAction">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Scrolling Market Ticker Tape -->
+  <div class="ticker-tape-wrap">
+    <div class="ticker-tape" id="tickerTape"></div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- ==================== VIEW 1: TRADE TERMINAL ==================== -->
+    <section class="view active" id="view-terminal">
+      <div class="terminal-grid">
+        <!-- Left Sidebar: Market Screener & Watchlist -->
+        <aside class="panel market-panel">
+          <div class="panel-header">
+            <h2>Markets</h2>
+            <span class="muted-tag mono" id="stockCountTag">12 Symbols</span>
+          </div>
+          <div class="market-controls">
+            <div class="search-box">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="marketSearch" placeholder="Search ticker or company..." autocomplete="off" />
+            </div>
+            <div class="filter-pills" id="marketFilters">
+              <button class="pill-btn active" data-filter="ALL">All</button>
+              <button class="pill-btn" data-filter="WATCHLIST">★ Watchlist</button>
+              <button class="pill-btn" data-filter="GAINERS">Gainers</button>
+              <button class="pill-btn" data-filter="LOSERS">Losers</button>
+            </div>
+          </div>
+          <div class="stock-list" id="stockList"></div>
+        </aside>
+
+        <!-- Center Stage: Quote Banner, Interactive Chart, Order Book & News -->
+        <div class="center-column">
+          <section class="panel chart-panel">
+            <div class="quote-header">
+              <div class="quote-identity">
+                <div class="quote-title-row">
+                  <h1 id="activeSymbol">AAPL</h1>
+                  <span class="sector-badge" id="activeSector">Technology</span>
+                  <button class="star-btn" id="watchlistToggleBtn" title="Add/Remove Watchlist">★</button>
+                </div>
+                <div class="quote-company" id="activeCompany">Apple Inc.</div>
+              </div>
+
+              <div class="quote-price-block">
+                <div class="big-price mono" id="activePrice">$0.00</div>
+                <div class="price-delta mono" id="activeDelta">+$0.00 (0.00%)</div>
+              </div>
+            </div>
+
+            <div class="quote-stats-bar">
+              <div class="stat-item"><span>Open</span><strong class="mono" id="statOpen">--</strong></div>
+              <div class="stat-item"><span>Prev Close</span><strong class="mono" id="statPrevClose">--</strong></div>
+              <div class="stat-item"><span>Day High</span><strong class="mono up" id="statHigh">--</strong></div>
+              <div class="stat-item"><span>Day Low</span><strong class="mono down" id="statLow">--</strong></div>
+              <div class="stat-item"><span>Volume</span><strong class="mono" id="statVol">--</strong></div>
+              <div class="stat-item"><span>Mkt Cap</span><strong class="mono" id="statMcap">--</strong></div>
+            </div>
+
+            <div class="chart-toolbar">
+              <div class="toolbar-group" id="timeframeBtns">
+                <button class="tf-btn active" data-tf="1m">1m</button>
+                <button class="tf-btn" data-tf="5m">5m</button>
+                <button class="tf-btn" data-tf="15m">15m</button>
+                <button class="tf-btn" data-tf="1h">1H</button>
+              </div>
+              <div class="toolbar-group">
+                <button class="tf-btn active" id="modeCandleBtn" data-mode="candle">Candles</button>
+                <button class="tf-btn" id="modeLineBtn" data-mode="line">Area</button>
+              </div>
+              <div class="toolbar-group">
+                <button class="tf-btn active" id="toggleSmaBtn">SMA 20</button>
+                <button class="tf-btn active" id="toggleVolBtn">Volume</button>
+              </div>
+            </div>
+
+            <div class="chart-canvas-wrap">
+              <div class="chart-hud mono" id="chartHud">Hover chart for OHLCV inspection</div>
+              <canvas id="priceChart"></canvas>
+            </div>
+          </section>
+
+          <div class="bottom-center-grid">
+            <!-- Simulated Level 2 Order Book -->
+            <section class="panel orderbook-panel">
+              <div class="panel-header">
+                <h3>Level 2 Order Book</h3>
+                <span class="muted-tag mono" id="spreadTag">Spread: $0.02</span>
+              </div>
+              <div class="orderbook-grid">
+                <div>
+                  <div class="ob-head"><span>Bid Size</span><span>Bid Price</span></div>
+                  <div id="obBids" class="ob-rows"></div>
+                </div>
+                <div>
+                  <div class="ob-head"><span>Ask Price</span><span>Ask Size</span></div>
+                  <div id="obAsks" class="ob-rows"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Live Market Catalysts / News -->
+            <section class="panel news-panel">
+              <div class="panel-header">
+                <h3>Market Catalysts</h3>
+                <span class="muted-tag">Live Feed</span>
+              </div>
+              <div class="news-list" id="newsFeed"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Right Column: Order Execution Ticket & Active Pending Orders -->
+        <aside class="right-column">
+          <section class="panel ticket-panel">
+            <div class="panel-header">
+              <h3>Order Ticket</h3>
+              <span class="muted-tag mono" id="ticketSymbolTag">AAPL</span>
+            </div>
+
+            <div class="side-tabs">
+              <button class="side-btn buy active" id="sideBuyBtn" data-side="BUY">BUY</button>
+              <button class="side-btn sell" id="sideSellBtn" data-side="SELL">SELL</button>
+            </div>
+
+            <div class="order-type-tabs" id="orderTypeTabs">
+              <button class="otype-btn active" data-type="MARKET">Market</button>
+              <button class="otype-btn" data-type="LIMIT">Limit</button>
+              <button class="otype-btn" data-type="STOP">Stop</button>
+            </div>
+
+            <form id="orderForm" class="order-form">
+              <div class="form-row">
+                <div class="label-row">
+                  <label for="orderQty">Shares</label>
+                  <span class="helper-link" id="positionHint">Owned: 0 sh</span>
+                </div>
+                <input type="number" id="orderQty" min="1" max="100000" step="1" value="10" required class="mono" />
+                <div class="qty-presets">
+                  <button type="button" class="qty-chip" data-qty="1">1</button>
+                  <button type="button" class="qty-chip" data-qty="5">5</button>
+                  <button type="button" class="qty-chip" data-qty="10">10</button>
+                  <button type="button" class="qty-chip" data-qty="25">25</button>
+                  <button type="button" class="qty-chip" data-qty="MAX">Max</button>
+                </div>
+              </div>
+
+              <div class="form-row hidden" id="targetPriceRow">
+                <div class="label-row">
+                  <label for="targetPrice" id="targetPriceLabel">Limit Price ($)</label>
+                  <span class="helper-link" id="fillCurrentPriceBtn">Use Live</span>
+                </div>
+                <input type="number" id="targetPrice" min="0.01" step="0.01" placeholder="0.00" class="mono" />
+                <div class="field-hint" id="orderTypeHint"></div>
+              </div>
+
+              <div class="order-summary">
+                <div class="summary-line">
+                  <span>Execution Price</span>
+                  <strong class="mono" id="estPrice">$0.00</strong>
+                </div>
+                <div class="summary-line">
+                  <span>Commission</span>
+                  <strong class="mono up">$0.00 (Free)</strong>
+                </div>
+                <div class="summary-line total">
+                  <span>Estimated Total</span>
+                  <strong class="mono" id="estTotal">$0.00</strong>
+                </div>
+                <div class="summary-line">
+                  <span>Available Cash</span>
+                  <span class="mono" id="ticketCash">$0.00</span>
+                </div>
+              </div>
+
+              <button type="submit" class="submit-order-btn buy" id="submitOrderBtn">
+                Place BUY Order · AAPL
+              </button>
+            </form>
+
+            <!-- Active Position Card for Selected Symbol -->
+            <div class="mini-position-card" id="miniPositionCard">
+              <div class="mini-pos-title">Your Position in <span id="posSymbol">AAPL</span></div>
+              <div class="mini-pos-grid" id="miniPosBody">No open position</div>
+            </div>
+          </section>
+
+          <section class="panel pending-panel">
+            <div class="panel-header">
+              <h3>Pending Orders</h3>
+              <span class="muted-tag mono" id="pendingCountTag">0</span>
+            </div>
+            <div class="pending-list" id="pendingOrdersList">
+              <div class="empty-state">No open limit/stop orders</div>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: PORTFOLIO & P&L ==================== -->
+    <section class="view" id="view-portfolio">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Net Worth</div>
+          <div class="kpi-value mono" id="pfNetWorth">$0.00</div>
+          <div class="kpi-sub mono" id="pfTotalReturn">--</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Available Cash</div>
+          <div class="kpi-value mono" id="pfCash">$0.00</div>
+          <div class="kpi-sub mono" id="pfReserved">Reserved: $0.00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Invested Equity</div>
+          <div class="kpi-value mono" id="pfMarketValue">$0.00</div>
+          <div class="kpi-sub" id="pfPositionsCount">0 open positions</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Unrealized P&amp;L</div>
+          <div class="kpi-value mono" id="pfUnrealized">$0.00</div>
+          <div class="kpi-sub mono" id="pfDayPnl">Day P&amp;L: $0.00</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Realized P&amp;L</div>
+          <div class="kpi-value mono" id="pfRealized">$0.00</div>
+          <div class="kpi-sub">Closed trades profit</div>
+        </div>
+      </div>
+
+      <div class="portfolio-split">
+        <section class="panel holdings-panel">
+          <div class="panel-header">
+            <h2>Live Holdings &amp; Mark-to-Market P&amp;L</h2>
+            <span class="muted-tag">Updates automatically every tick</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th class="num">Shares</th>
+                  <th class="num">Avg Cost</th>
+                  <th class="num">Live Price</th>
+                  <th class="num">Market Value</th>
+                  <th class="num">Unrealized P&amp;L</th>
+                  <th class="num">Weight</th>
+                  <th class="num">Quick Trade</th>
+                </tr>
+              </thead>
+              <tbody id="holdingsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel allocation-panel">
+          <div class="panel-header">
+            <h2>Capital Allocation</h2>
+            <span class="muted-tag">Equity + Cash</span>
+          </div>
+          <div class="donut-wrap">
+            <canvas id="allocationChart" width="240" height="240"></canvas>
+          </div>
+          <div class="alloc-legend" id="allocLegend"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: TRANSACTION HISTORY ==================== -->
+    <section class="view" id="view-transactions">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Executed Transaction Ledger</h2>
+            <p class="panel-sub">Immutable MySQL audit trail of every filled buy &amp; sell order</p>
+          </div>
+          <div class="tx-toolbar">
+            <select id="txFilterSymbol" class="select-input">
+              <option value="">All Symbols</option>
+            </select>
+            <select id="txFilterSide" class="select-input">
+              <option value="">All Sides</option>
+              <option value="BUY">BUY Only</option>
+              <option value="SELL">SELL Only</option>
+            </select>
+            <button class="btn-secondary" id="exportCsvBtn">Export CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Order Type</th>
+                <th class="num">Qty</th>
+                <th class="num">Fill Price</th>
+                <th class="num">Total Value</th>
+                <th class="num">Realized P&amp;L</th>
+              </tr>
+            </thead>
+            <tbody id="transactionsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== VIEW 4: LEADERBOARD ==================== -->
+    <section class="view" id="view-leaderboard">
+      <div class="podium-grid" id="leaderboardPodium"></div>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Global Paper-Trading Standings</h2>
+            <p class="panel-sub">Live mark-to-market equity rankings across all traders ($100,000 starting capital)</p>
+          </div>
+          <span class="muted-tag" id="yourRankBanner">Calculating rank...</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Trader</th>
+                <th class="num">Net Worth</th>
+                <th class="num">Total Return</th>
+                <th class="num">Equity Invested</th>
+                <th class="num">Cash</th>
+                <th class="num">Top Holding</th>
+                <th class="num">Trades</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboardTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Authentication Modal -->
+  <div class="modal-backdrop hidden" id="authModal">
+    <div class="modal-card">
+      <button class="modal-close" id="closeAuthModal" aria-label="Close">&times;</button>
+      <div class="modal-brand">
+        <span class="brand-name">ApexTrade</span> <span class="brand-badge">PRO</span>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth="login">Sign In</button>
+        <button class="auth-tab" data-auth="register">Create Account ($100K)</button>
+      </div>
+
+      <form id="loginForm" class="auth-form">
+        <div class="form-row">
+          <label for="loginIdentity">Username or Email</label>
+          <input type="text" id="loginIdentity" placeholder="alex_trader" required />
+        </div>
+        <div class="form-row">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="demo1234" required />
+        </div>
+        <button type="submit" class="btn-primary full">Sign In to Terminal</button>
+        <button type="button" class="btn-secondary full" id="modalDemoBtn">1-Click Demo Trader Login (Alex Mercer)</button>
+      </form>
+
+      <form id="registerForm" class="auth-form hidden">
+        <div class="form-row">
+          <label for="regDisplayName">Display Name</label>
+          <input type="text" id="regDisplayName" placeholder="Jordan Lee" required />
+        </div>
+        <div class="form-row">
+          <label for="regUsername">Username</label>
+          <input type="text" id="regUsername" placeholder="jordan_alpha" required />
+        </div>
+        <div class="form-row">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" placeholder="jordan@example.com" required />
+        </div>
+        <div class="form-row">
+          <label for="regPassword">Password</label>
+          <input type="password" id="regPassword" placeholder="Min 4 characters" required />
+        </div>
+        <button type="submit" class="btn-primary full">Start With $100,000 Paper Cash</button>
+      </form>
+      <div class="auth-error hidden" id="authError"></div>
+    </div>
+  </div>
+
+  <!-- Wallet Deposit / Withdrawal Modal -->
+  <div class="modal-backdrop hidden" id="walletModal">
+    <div class="modal-card" style="max-width:480px">
+      <button class="modal-close" id="closeWalletModal" aria-label="Close">&times;</button>
+      <h2 style="font-size:1.08rem;margin-bottom:4px">Cashier — Deposit &amp; Withdraw</h2>
+      <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px">
+        Manage virtual capital. Transactions are recorded in MySQL and visible in the Admin DB Panel.
+      </p>
+
+      <div class="auth-tabs" id="walletTypeTabs">
+        <button class="auth-tab active" data-wtype="DEPOSIT">Deposit Funds</button>
+        <button class="auth-tab" data-wtype="WITHDRAWAL">Withdraw Funds</button>
+      </div>
+
+      <form id="walletForm" class="auth-form">
+        <div class="form-row">
+          <label for="walletAmount">Amount ($)</label>
+          <input type="number" id="walletAmount" min="1" max="1000000" step="0.01" value="5000" required class="mono" />
+        </div>
+        <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="form-row">
+            <label for="walletMethod">Payment Method</label>
+            <select id="walletMethod" class="select-input">
+              <option value="Virtual Wire">Virtual Wire</option>
+              <option value="ACH Transfer">ACH Transfer</option>
+              <option value="Instant Card">Instant Card</option>
+              <option value="Bank Payout">Bank Payout</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <label for="walletMode">Settlement Mode</label>
+            <select id="walletMode" class="select-input">
+              <option value="INSTANT">Instant Credit/Debit</option>
+              <option value="APPROVAL">Admin Approval Queue</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <label for="walletNote">Reference Note (Optional)</label>
+          <input type="text" id="walletNote" placeholder="e.g. Margin funding or profit payout" maxlength="180" />
+        </div>
+        <button type="submit" class="btn-primary full" id="walletSubmitBtn">Confirm Deposit</button>
+      </form>
+
+      <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:12px">
+        <div style="font-size:0.76rem;font-weight:700;color:var(--text-secondary);margin-bottom:8px">Recent Cash Movements</div>
+        <div id="walletHistoryMini" style="max-height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="assets/js/chart.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

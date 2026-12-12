@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ApexTrade Pro — Admin &amp; DB Operations Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <style>
+    .admin-grid-2 { display: grid; grid-template-columns: 360px 1fr; gap: 14px; align-items: start; }
+    .admin-search { background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-primary); border-radius: var(--radius-sm); padding: 8px 11px; font-size: 0.82rem; min-width: 210px; outline: none; }
+    .admin-search:focus { border-color: var(--accent); }
+    .btn-approve { background: var(--up-soft); border: 1px solid rgba(16,185,129,0.45); color: var(--up); padding: 4px 9px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+    .btn-approve:hover { background: var(--up); color: #fff; }
+    .btn-reject { background: var(--down-soft); border: 1px solid rgba(239,68,68,0.45); color: var(--down); padding: 4px 9px; border-radius: 6px; font-size: 0.72rem; font-weight: 700; cursor: pointer; margin-left: 4px; }
+    .btn-reject:hover { background: var(--down); color: #fff; }
+    .db-badge { font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: var(--warn-soft); color: var(--warn); }
+    @media (max-width: 1050px) { .admin-grid-2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand" onclick="window.location.href='index.html'">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+            <line x1="3" y1="9" x2="21" y2="9"></line>
+            <line x1="9" y1="21" x2="9" y2="9"></line>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">ApexTrade</span>
+          <span class="db-badge">ADMIN DB</span>
+        </div>
+      </div>
+
+      <nav class="main-nav">
+        <button class="nav-tab active" data-atab="wallet">
+          Deposits &amp; Withdrawals
+          <span class="rank-pill mono" id="badgePendingWallet">0</span>
+        </button>
+        <button class="nav-tab" data-atab="executed">Executed Orders</button>
+        <button class="nav-tab" data-atab="orders">
+          Orders Queue
+          <span class="rank-pill mono" id="badgePendingOrders">0</span>
+        </button>
+        <button class="nav-tab" data-atab="users">Traders &amp; Holdings DB</button>
+        <button class="nav-tab" data-atab="market">Market Control</button>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn-secondary" id="refreshAdminBtn">Refresh DB</button>
+      <a href="index.html" class="btn-primary" style="text-decoration:none">&larr; Back to Terminal</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Platform KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Platform AUM (Equity)</div>
+        <div class="kpi-value mono" id="admAum">$0.00</div>
+        <div class="kpi-sub mono" id="admUsersCount">0 registered traders</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Executed Trade Volume</div>
+        <div class="kpi-value mono" id="admVolume">$0.00</div>
+        <div class="kpi-sub mono" id="admTradesCount">0 filled executions</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Deposits</div>
+        <div class="kpi-value mono up" id="admDeposits">$0.00</div>
+        <div class="kpi-sub">Completed inflows</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Withdrawals</div>
+        <div class="kpi-value mono down" id="admWithdrawals">$0.00</div>
+        <div class="kpi-sub">Completed payouts</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Pending Approvals</div>
+        <div class="kpi-value mono" id="admPendingAll">0</div>
+        <div class="kpi-sub" id="admPendingSub">0 wallet · 0 orders</div>
+      </div>
+    </div>
+
+    <!-- TAB 1: DEPOSITS & WITHDRAWALS -->
+    <section class="view active" id="atab-wallet">
+      <div class="admin-grid-2">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Admin Balance Operation</h2>
+            <span class="muted-tag">Direct Credit/Debit</span>
+          </div>
+          <form id="adminWalletForm" class="auth-form">
+            <div class="form-row">
+              <label for="admWalletUser">Select Trader</label>
+              <select id="admWalletUser" class="select-input" required></select>
+            </div>
+            <div class="form-row">
+              <label for="admWalletType">Operation Type</label>
+              <select id="admWalletType" class="select-input">
+                <option value="DEPOSIT">DEPOSIT (Credit Cash)</option>
+                <option value="WITHDRAWAL">WITHDRAWAL (Debit Cash)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="admWalletAmount">Amount ($)</label>
+              <input type="number" id="admWalletAmount" min="1" step="0.01" value="5000" required class="mono" />
+            </div>
+            <div class="form-row">
+              <label for="admWalletMethod">Channel / Method</label>
+              <input type="text" id="admWalletMethod" value="Admin Wire Desk" required />
+            </div>
+            <div class="form-row">
+              <label for="admWalletNote">Audit Note</label>
+              <input type="text" id="admWalletNote" placeholder="Reason for deposit or withdrawal" />
+            </div>
+            <button type="submit" class="btn-primary full">Execute Wallet Operation</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Deposits &amp; Withdrawals Ledger (By Whom)</h2>
+              <p class="panel-sub">Inspect every deposit &amp; withdrawal across all accounts and approve/reject pending requests</p>
+            </div>
+            <div class="tx-toolbar">
+              <input type="text" id="filterWalletUser" class="admin-search" placeholder="Filter by trader or method..." />
+              <select id="filterWalletType" class="select-input">
+                <option value="">All Types</option>
+                <option value="DEPOSIT">DEPOSIT</option>
+                <option value="WITHDRAWAL">WITHDRAWAL</option>
+              </select>
+              <select id="filterWalletStatus" class="select-input">
+                <option value="">All Status</option>
+                <option value="PENDING">PENDING</option>
+                <option value="COMPLETED">COMPLETED</option>
+                <option value="REJECTED">REJECTED</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>By Whom (Trader)</th>
+                  <th>Type</th>
+                  <th>Method</th>
+                  <th class="num">Amount</th>
+                  <th class="num">Balance After</th>
+                  <th>Status</th>
+                  <th>Time</th>
+                  <th class="num">Admin Action</th>
+                </tr>
+              </thead>
+              <tbody id="admWalletTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXECUTED ORDERS -->
+    <section class="view" id="atab-executed">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>All Executed Orders (Global Trade Ledger)</h2>
+            <p class="panel-sub">Real-time MySQL view of every BUY &amp; SELL execution across all traders</p>
+          </div>
+          <div class="tx-toolbar">
+            <input type="text" id="filterExecSearch" class="admin-search" placeholder="Search trader or symbol..." />
+            <select id="filterExecSide" class="select-input">
+              <option value="">All Sides</option>
+              <option value="BUY">BUY</option>
+              <option value="SELL">SELL</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tx ID</th>
+                <th>Executed At</th>
+                <th>Trader</th>
+                <th>Symbol</th>
+                <th>Side</th>
+                <th>Type</th>
+                <th class="num">Qty</th>
+                <th class="num">Fill Price</th>
+                <th class="num">Total Value</th>
+                <th class="num">Realized P&amp;L</th>
+              </tr>
+            </thead>
+            <tbody id="admExecTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 3: ORDERS QUEUE -->
+    <section class="view" id="atab-orders">
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Order Book Queue (`orders` table)</h2>
+            <p class="panel-sub">Monitor PENDING Limit/Stop orders and Force-Fill or Cancel &amp; Refund</p>
+          </div>
+          <select id="filterOrderStatus" class="select-input">
+            <option value="">All Statuses</option>
+            <option value="PENDING">PENDING</option>
+            <option value="FILLED">FILLED</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Trader</th>
+                <th>Symbol</th>
+                <th>Side / Type</th>
+                <th class="num">Qty</th>
+                <th class="num">Target / Exec</th>
+                <th class="num">Live Price</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th class="num">Operate</th>
+              </tr>
+            </thead>
+            <tbody id="admOrdersTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+
+    <!-- TAB 4: TRADERS & HOLDINGS DB -->
+    <section class="view" id="atab-users">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Traders Table (`users`)</h2>
+            <span class="muted-tag">Live Equity &amp; Balances</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Trader</th>
+                  <th>Email</th>
+                  <th class="num">Cash Balance</th>
+                  <th class="num">Holdings Value</th>
+                  <th class="num">Net Worth</th>
+                  <th class="num">Realized P&amp;L</th>
+                  <th class="num">Trades</th>
+                </tr>
+              </thead>
+              <tbody id="admUsersTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Holdings Table (`holdings`)</h2>
+            <span class="muted-tag">Open Positions Across All Users</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Trader</th>
+                  <th>Symbol</th>
+                  <th class="num">Qty</th>
+                  <th class="num">Avg Cost</th>
+                  <th class="num">Live Price</th>
+                  <th class="num">Market Value</th>
+                  <th class="num">Unrealized P&amp;L</th>
+                </tr>
+              </thead>
+              <tbody id="admHoldingsTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TAB 5: MARKET CONTROL -->
+    <section class="view" id="atab-market">
+      <div class="admin-grid-2">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Market Catalyst &amp; Price Override</h2>
+            <span class="muted-tag">Live Sim Control</span>
+          </div>
+          <form id="admMarketForm" class="auth-form">
+            <div class="form-row">
+              <label for="admStockSym">Stock Symbol</label>
+              <select id="admStockSym" class="select-input"></select>
+            </div>
+            <div class="form-row">
+              <label for="admStockPrice">Set Live Price ($)</label>
+              <input type="number" id="admStockPrice" min="1" step="0.01" required class="mono" />
+            </div>
+            <div class="form-row">
+              <label for="admNewsSentiment">Catalyst Sentiment</label>
+              <select id="admNewsSentiment" class="select-input">
+                <option value="BULLISH">BULLISH</option>
+                <option value="BEARISH">BEARISH</option>
+                <option value="NEUTRAL">NEUTRAL</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="admNewsHeadline">Publish News Headline (Optional)</label>
+              <input type="text" id="admNewsHeadline" placeholder="e.g. AAPL announces surprise buyback expansion" />
+            </div>
+            <button type="submit" class="btn-primary full">Apply Price &amp; Publish News</button>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Stocks Table (`stocks`)</h2>
+            <span class="muted-tag">Click row to load into editor</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Company</th>
+                  <th>Sector</th>
+                  <th class="num">Current Price</th>
+                  <th class="num">Prev Close</th>
+                  <th class="num">Volume</th>
+                </tr>
+              </thead>
+              <tbody id="admStocksTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast-stack" id="toastStack"></div>
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>
